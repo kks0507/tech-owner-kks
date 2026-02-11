@@ -1,5 +1,6 @@
-import { useMemo, useEffect, useRef } from 'react';
+import { useMemo, useEffect, useRef, useState } from 'react';
 import type { InboxMessage } from '../../types/index.js';
+import { pseudoToMermaid } from '../../lib/pseudoToMermaid.js';
 
 interface OutputBlock {
   type: 'mermaid' | 'pseudocode' | 'table' | 'edgecase' | 'text';
@@ -7,6 +8,8 @@ interface OutputBlock {
   content: string;
   agent: string;
   timestamp: string;
+  /** Auto-generated mermaid from pseudocode */
+  generatedMermaid?: string;
 }
 
 function extractOutputs(messages: InboxMessage[]): OutputBlock[] {
@@ -34,13 +37,24 @@ function extractOutputs(messages: InboxMessage[]): OutputBlock[] {
     while ((match = pseudoRegex.exec(content)) !== null) {
       if (!match[1].includes('mermaid')) {
         const text = match[1].trim();
-        if (text.includes('IF ') || text.includes('RETURN ') || text.includes('→') || text.includes('_처리')) {
+        if (
+          text.includes('IF ') || text.includes('RETURN ') ||
+          text.includes('→') || text.includes('_처리') ||
+          text.includes('만약') || text.includes('반환')
+        ) {
+          let generatedMermaid: string | undefined;
+          try {
+            generatedMermaid = pseudoToMermaid(text);
+          } catch {
+            // conversion failed — show text only
+          }
           blocks.push({
             type: 'pseudocode',
             title: 'Pseudo Code',
             content: text,
             agent: msg.from,
             timestamp: msg.timestamp,
+            generatedMermaid,
           });
         }
       }
@@ -98,6 +112,38 @@ function MermaidRenderer({ chart }: { chart: string }) {
   return <div ref={containerRef} className="mermaid bg-to-bg/50 rounded-lg p-4 overflow-x-auto" />;
 }
 
+function PseudoCodeCard({ block }: { block: OutputBlock }) {
+  const [showFlowchart, setShowFlowchart] = useState(!!block.generatedMermaid);
+
+  return (
+    <div className="p-4 space-y-3">
+      {block.generatedMermaid && (
+        <div className="flex items-center gap-2 mb-2">
+          <button
+            onClick={() => setShowFlowchart(false)}
+            className={`text-[10px] px-2 py-1 rounded ${!showFlowchart ? 'bg-blue-500/30 text-blue-200' : 'bg-to-border/30 text-to-muted'}`}
+          >
+            Code
+          </button>
+          <button
+            onClick={() => setShowFlowchart(true)}
+            className={`text-[10px] px-2 py-1 rounded ${showFlowchart ? 'bg-purple-500/30 text-purple-200' : 'bg-to-border/30 text-to-muted'}`}
+          >
+            Flowchart
+          </button>
+        </div>
+      )}
+      {showFlowchart && block.generatedMermaid ? (
+        <MermaidRenderer chart={block.generatedMermaid} />
+      ) : (
+        <pre className="text-xs text-gray-300 leading-relaxed whitespace-pre-wrap overflow-x-auto font-mono">
+          {block.content}
+        </pre>
+      )}
+    </div>
+  );
+}
+
 function OutputCard({ block }: { block: OutputBlock }) {
   const typeStyles: Record<string, { badge: string; icon: string }> = {
     mermaid: { badge: 'bg-purple-500/20 text-purple-300', icon: '📊' },
@@ -115,17 +161,26 @@ function OutputCard({ block }: { block: OutputBlock }) {
         <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${style.badge}`}>
           {block.type}
         </span>
+        {block.generatedMermaid && (
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400">
+            auto-visualized
+          </span>
+        )}
         <span className="text-[10px] text-to-muted ml-auto">{block.agent}</span>
       </div>
-      <div className="p-4">
-        {block.type === 'mermaid' ? (
+      {block.type === 'pseudocode' ? (
+        <PseudoCodeCard block={block} />
+      ) : block.type === 'mermaid' ? (
+        <div className="p-4">
           <MermaidRenderer chart={block.content} />
-        ) : (
+        </div>
+      ) : (
+        <div className="p-4">
           <pre className="text-xs text-gray-300 leading-relaxed whitespace-pre-wrap overflow-x-auto font-mono">
             {block.content}
           </pre>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

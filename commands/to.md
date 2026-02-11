@@ -87,17 +87,60 @@ AskUserQuestion으로 확인:
 
 1. `~/.claude/agents/to-business-logic-analyst.md`와 `~/.claude/agents/to-edge-case-auditor.md`를 Read로 읽어 페르소나 로드
 
-2. 사용자에게 표현 형식 선택 (첫 호출 시 1회만):
-   AskUserQuestion:
-   - header: "표현 형식"
-   - question: "Pseudo 로직을 어떤 형태로 표현할까요?"
-   - options:
-     1. label: "플로우차트 + 의사코드", description: "Mermaid 플로우차트로 흐름을 그리고, 핵심 분기를 pseudo code로 표현"
-     2. label: "자연어 로직 명세", description: "'A이면 B하고, 아니면 C한다' 수준의 한글 논리 흐름 문서화"
-     3. label: "상태 전이 + 규칙 표", description: "상태 다이어그램(Mermaid) + 비즈니스 규칙 표(조건→행동)"
-   - multiSelect: false
+2. 사용자에게 언어 및 표현 형식 선택 (첫 호출 시 1회만):
 
-3. 선택된 형식에 따라 산출물 생성:
+   AskUserQuestion (2개 질문을 한 번에):
+   - 질문 1:
+     - header: "언어 선택"
+     - question: "Pseudo 로직을 어떤 언어로 작성할까요?"
+     - options:
+       1. label: "한국어", description: "만약, 반환, 반복 등 한국어 키워드로 작성"
+       2. label: "English", description: "IF, RETURN, FOR 등 영어 키워드로 작성"
+       3. label: "Mixed", description: "키워드는 영어, 설명/변수명은 한국어 (예: IF 재고 <= 0)"
+     - multiSelect: false
+
+   - 질문 2:
+     - header: "표현 형식"
+     - question: "Pseudo 로직을 어떤 형태로 표현할까요?"
+     - options:
+       1. label: "플로우차트 + 의사코드", description: "Mermaid 플로우차트로 흐름을 그리고, 핵심 분기를 pseudo code로 표현"
+       2. label: "자연어 로직 명세", description: "'A이면 B하고, 아니면 C한다' 수준의 논리 흐름 문서화"
+       3. label: "상태 전이 + 규칙 표", description: "상태 다이어그램(Mermaid) + 비즈니스 규칙 표(조건→행동)"
+     - multiSelect: false
+
+3. 선택된 언어에 따라 pseudo code 키워드 스타일 적용:
+
+   **한국어 스타일:**
+   ```
+   주문_처리(사용자, 상품):
+       만약 재고 <= 0:
+           반환 품절_알림
+       만약 사용자.등급 == VIP:
+           가격 = 가격 * 0.85
+       반환 주문_완료
+   ```
+
+   **English 스타일:**
+   ```
+   process_order(user, product):
+       IF inventory <= 0:
+           RETURN out_of_stock_alert
+       IF user.grade == VIP:
+           price = price * 0.85
+       RETURN order_complete
+   ```
+
+   **Mixed 스타일 (기본값):**
+   ```
+   주문_처리(사용자, 상품):
+       IF 재고 <= 0:
+           RETURN 품절_알림
+       IF 사용자.등급 == VIP:
+           가격 = 가격 * 0.85
+       RETURN 주문_완료
+   ```
+
+4. 선택된 형식에 따라 산출물 생성:
 
 ### 형식 A: 플로우차트 + 의사코드
 
@@ -193,16 +236,16 @@ stateDiagram-v2
 | R4 | 동시 주문 | 결제 완료 순 우선 | Optimistic Lock |
 ```
 
-4. [Edge Case 검증관]이 산출물을 검토하여 빠진 케이스를 지적:
+5. [Edge Case 검증관]이 산출물을 검토하여 빠진 케이스를 지적:
    ```
    ### [Edge Case 검증관] 검토 결과
    - EC-001: 결제 중 재고가 0이 되면? → {방어 방법}
    - EC-002: VIP 할인과 쿠폰 할인이 동시에 적용되면? → {규칙 필요}
    ```
 
-5. 수정/보완 후 최종 Pseudo 로직 문서 출력
+6. 수정/보완 후 최종 Pseudo 로직 문서 출력
 
-6. AskUserQuestion: "다음 단계로 진행할까요?"
+7. AskUserQuestion: "다음 단계로 진행할까요?"
    - "전체 설계로 진행" → Phase 2-C로 이동 (Pseudo 로직을 입력으로 사용)
    - "수정/보완" → 피드백 반영 후 재출력
    - "여기서 마무리" → 결과 출력 후 종료

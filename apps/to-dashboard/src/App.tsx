@@ -1,9 +1,11 @@
+import { useCallback } from 'react';
 import { useSSE } from './hooks/useSSE.js';
 import { Header } from './components/layout/Header.js';
 import { PipelineTracker } from './components/pipeline/PipelineTracker.js';
 import { AgentGrid } from './components/agents/AgentGrid.js';
 import { MessageTimeline } from './components/agents/MessageTimeline.js';
 import { OutputViewer } from './components/output/OutputViewer.js';
+import { generateWorkInstruction } from './lib/exportWorkInstruction.js';
 
 function EmptyState() {
   return (
@@ -32,6 +34,20 @@ export default function App() {
   const { selectedTeam, teamData } = state;
   const team = selectedTeam ? teamData[selectedTeam] : null;
 
+  const handleExport = useCallback(() => {
+    if (!team) return;
+    const mission = team.config.description ?? selectedTeam ?? 'Untitled';
+    const instruction = generateWorkInstruction(mission, team.messages);
+
+    const blob = new Blob([instruction.markdown], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `work-instruction-${instruction.generatedAt}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [team, selectedTeam]);
+
   return (
     <div className="min-h-screen bg-to-bg">
       <Header connected={connected} teamName={team?.config.description ?? selectedTeam} />
@@ -40,8 +56,19 @@ export default function App() {
         <EmptyState />
       ) : (
         <div className="p-4 space-y-4">
-          {/* Pipeline Tracker */}
-          <PipelineTracker messages={team.messages} />
+          {/* Pipeline Tracker + Export Button */}
+          <div className="flex items-start gap-4">
+            <div className="flex-1">
+              <PipelineTracker messages={team.messages} />
+            </div>
+            <button
+              onClick={handleExport}
+              className="shrink-0 mt-2 flex items-center gap-2 px-4 py-2 bg-to-accent/20 hover:bg-to-accent/30 text-to-accent border border-to-accent/30 rounded-lg text-sm transition-colors"
+            >
+              <span>📋</span>
+              <span>작업지시서 추출</span>
+            </button>
+          </div>
 
           {/* Main 3-column layout */}
           <div className="grid grid-cols-12 gap-4" style={{ height: 'calc(100vh - 220px)' }}>
