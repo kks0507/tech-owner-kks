@@ -86,7 +86,29 @@ if [ -d "$SCRIPT_DIR/commands" ]; then
     done
 fi
 
-# --- 5단계: 설치 기록 ---
+# --- 5단계: 대시보드 설치 ---
+
+info "대시보드 설치 중..."
+
+DASHBOARD_DIR="$SCRIPT_DIR/apps/to-dashboard"
+APPS_INSTALLED=false
+
+if [ -d "$DASHBOARD_DIR" ]; then
+    if command -v npm &>/dev/null; then
+        if [ ! -d "$DASHBOARD_DIR/node_modules" ]; then
+            info "  npm install 실행 중..."
+            (cd "$DASHBOARD_DIR" && npm install --silent 2>&1) && ok "  대시보드 의존성 설치 완료" || warn "  npm install 실패"
+        else
+            ok "  대시보드 이미 설치됨"
+        fi
+        APPS_INSTALLED=true
+    else
+        warn "  npm이 없습니다. 대시보드 설치 건너뜀"
+        warn "  Node.js 설치 후: cd apps/to-dashboard && npm install"
+    fi
+fi
+
+# --- 6단계: 설치 기록 ---
 
 cat > "$CLAUDE_DIR/.to-office-install" <<EOF
 INSTALL_DIR=$SCRIPT_DIR
@@ -103,6 +125,9 @@ echo "============================================"
 echo ""
 echo -e "  Agents:    ${GREEN}${AGENTS_COUNT}개${NC} 설치됨"
 echo -e "  Commands:  ${GREEN}${COMMANDS_COUNT}개${NC} 설치됨"
+if [ "$APPS_INSTALLED" = true ]; then
+    echo -e "  Dashboard: ${GREEN}설치됨${NC} (http://localhost:5175)"
+fi
 echo ""
 echo "  팀 구조:"
 echo "  ├── 설계부"

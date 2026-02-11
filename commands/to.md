@@ -275,9 +275,17 @@ stateDiagram-v2
    5. 작업 완료 시 반드시 결과를 공유하세요.
    ```
 
-4. 부서 부장들에게 SendMessage로 작업 시작 지시
+4. **대시보드 자동 실행** (에이전트 스폰 완료 후):
+   ```
+   a. Glob으로 `**/to-dashboard/package.json`을 찾아 대시보드 경로 확인
+   b. node_modules 없으면 Bash로 `npm install` 실행
+   c. Bash로 `npm run dev` 백그라운드 실행 (run_in_background: true)
+   d. Bash로 `sleep 3 && open http://localhost:5175` 실행
+   ```
 
-5. 모니터링 및 중간 조율
+5. 부서 부장들에게 SendMessage로 작업 시작 지시
+
+6. 모니터링 및 중간 조율 (대시보드에서 실시간 확인 가능)
 
 ### 시뮬레이션
 
