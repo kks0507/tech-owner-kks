@@ -378,3 +378,31 @@ stateDiagram-v2
 
 이전 단계의 산출물이 있으면 자동으로 다음 단계의 입력으로 전달됩니다.
 없으면 현재 단계부터 독립적으로 시작합니다.
+
+---
+
+## 산출물 추출 (대시보드 기능)
+
+대시보드(`http://localhost:5175`)의 **"문서 추출"** 드롭다운에서 3가지 형식으로 산출물을 다운로드할 수 있습니다:
+
+| 형식 | 설명 | 용도 |
+|------|------|------|
+| **작업지시서** | Pseudo Logic + Flowchart + Business Rules + Edge Cases + Schema + API + Constraints | 개발팀 핸드오프 (What & Why만 전달) |
+| **1주 스프린트 지시서** | 5일 Day-by-Day 개발 일정 + QA 실행 계획 + P0 테스트 시나리오 + Exit Criteria | 단기 스프린트 |
+| **2주 스프린트 지시서** | 10일 Day-by-Day 개발 일정 + QA 실행 계획 + P0 테스트 시나리오 + Exit Criteria | 해외 개발팀 표준 스프린트 |
+
+### 스프린트 지시서 구조 (9 섹션)
+
+```
+1) Purpose and Sprint Objectives (Definition of Done)
+2) Critical Business Rules (Must Not Be Broken)
+3) Contract Baseline (DB / API / Frontend Integration)
+4) N-Day Development Schedule (Day-by-Day)
+5) QA Execution Plan (Shift-left, P0 우선)
+6) P0 Test Scenarios (Must All Pass)
+7) Exit Criteria (Release Candidate Conditions)
+8) Team Operating Checklist (Branching, Communication, API)
+9) Final Sprint Deliverables (Checklist)
+```
+
+에이전트 산출물에서 Pseudo Logic, API 엔드포인트, DB 스키마, Edge Case, Business Rules를 자동 추출하여 스프린트 일정에 Vertical Slice 방식으로 배분합니다.

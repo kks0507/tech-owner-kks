@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState, useRef, useEffect } from 'react';
 import { useSSE } from './hooks/useSSE.js';
 import { Header } from './components/layout/Header.js';
 import { PipelineTracker } from './components/pipeline/PipelineTracker.js';
@@ -6,6 +6,7 @@ import { AgentGrid } from './components/agents/AgentGrid.js';
 import { MessageTimeline } from './components/agents/MessageTimeline.js';
 import { OutputViewer } from './components/output/OutputViewer.js';
 import { generateWorkInstruction } from './lib/exportWorkInstruction.js';
+import { generateSprintPlan, type SprintDuration } from './lib/exportSprintPlan.js';
 
 function EmptyState() {
   return (
@@ -29,24 +30,94 @@ function EmptyState() {
   );
 }
 
+function ExportDropdown({
+  onExportInstruction,
+  onExportSprint,
+}: {
+  onExportInstruction: () => void;
+  onExportSprint: (d: SprintDuration) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  return (
+    <div ref={ref} className="relative shrink-0 mt-2">
+      <button
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-2 px-4 py-2 bg-to-accent/20 hover:bg-to-accent/30 text-to-accent border border-to-accent/30 rounded-lg text-sm transition-colors"
+      >
+        <span>📋</span>
+        <span>문서 추출</span>
+        <span className="text-[10px] ml-1">{open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-1 w-64 bg-to-surface border border-to-border rounded-lg shadow-xl z-50 overflow-hidden">
+          <button
+            onClick={() => { onExportInstruction(); setOpen(false); }}
+            className="w-full text-left px-4 py-3 hover:bg-to-border/30 transition-colors border-b border-to-border/50"
+          >
+            <div className="text-sm text-gray-200">작업지시서</div>
+            <div className="text-[10px] text-to-muted">Work Instruction (기본)</div>
+          </button>
+          <button
+            onClick={() => { onExportSprint('1week'); setOpen(false); }}
+            className="w-full text-left px-4 py-3 hover:bg-to-border/30 transition-colors border-b border-to-border/50"
+          >
+            <div className="text-sm text-gray-200">1주 스프린트 지시서</div>
+            <div className="text-[10px] text-to-muted">5-Day Sprint Schedule + QA Plan</div>
+          </button>
+          <button
+            onClick={() => { onExportSprint('2week'); setOpen(false); }}
+            className="w-full text-left px-4 py-3 hover:bg-to-border/30 transition-colors"
+          >
+            <div className="text-sm text-gray-200">2주 스프린트 지시서</div>
+            <div className="text-[10px] text-to-muted">10-Day Sprint Schedule + QA Plan</div>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const { state, connected } = useSSE();
   const { selectedTeam, teamData } = state;
   const team = selectedTeam ? teamData[selectedTeam] : null;
 
-  const handleExport = useCallback(() => {
-    if (!team) return;
-    const mission = team.config.description ?? selectedTeam ?? 'Untitled';
-    const instruction = generateWorkInstruction(mission, team.messages);
-
-    const blob = new Blob([instruction.markdown], { type: 'text/markdown;charset=utf-8' });
+  const downloadMd = useCallback((filename: string, content: string) => {
+    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `work-instruction-${instruction.generatedAt}.md`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
-  }, [team, selectedTeam]);
+  }, []);
+
+  const handleExportInstruction = useCallback(() => {
+    if (!team) return;
+    const mission = team.config.description ?? selectedTeam ?? 'Untitled';
+    const instruction = generateWorkInstruction(mission, team.messages);
+    downloadMd(`work-instruction-${instruction.generatedAt}.md`, instruction.markdown);
+  }, [team, selectedTeam, downloadMd]);
+
+  const handleExportSprint = useCallback(
+    (duration: SprintDuration) => {
+      if (!team) return;
+      const mission = team.config.description ?? selectedTeam ?? 'Untitled';
+      const plan = generateSprintPlan(mission, team.messages, duration);
+      downloadMd(`sprint-plan-${duration}-${plan.generatedAt}.md`, plan.markdown);
+    },
+    [team, selectedTeam, downloadMd],
+  );
 
   return (
     <div className="min-h-screen bg-to-bg">
@@ -61,13 +132,10 @@ export default function App() {
             <div className="flex-1">
               <PipelineTracker messages={team.messages} />
             </div>
-            <button
-              onClick={handleExport}
-              className="shrink-0 mt-2 flex items-center gap-2 px-4 py-2 bg-to-accent/20 hover:bg-to-accent/30 text-to-accent border border-to-accent/30 rounded-lg text-sm transition-colors"
-            >
-              <span>📋</span>
-              <span>작업지시서 추출</span>
-            </button>
+            <ExportDropdown
+              onExportInstruction={handleExportInstruction}
+              onExportSprint={handleExportSprint}
+            />
           </div>
 
           {/* Main 3-column layout */}

@@ -19,6 +19,7 @@ Technical Owner's Office는 Claude Code의 Agent Teams 기능을 활용하여, `
 | **자동 시각화** | Pseudo code를 Mermaid flowchart로 자동 변환 |
 | **실시간 대시보드** | React 기반 UI로 팀 활동을 실시간 모니터링 |
 | **작업지시서 추출** | 에이전트 산출물을 개발자용 문서로 자동 변환 |
+| **스프린트 지시서** | 1주/2주 단위 Day-by-Day 개발 일정 + QA 실행 계획서 자동 생성 |
 | **단계 연결** | 브레인스토밍 → Pseudo 로직 → 전체 설계 순차 체이닝 |
 
 ---
@@ -38,6 +39,7 @@ Technical Owner's Office는 Claude Code의 Agent Teams 기능을 활용하여, `
 - [Pseudo Code 시각화](#pseudo-code-시각화)
 - [이중 언어 지원](#이중-언어-지원-한국어--english)
 - [작업지시서 추출](#작업지시서-추출-developer-handoff)
+- [스프린트 지시서](#스프린트-지시서-sprint-plan)
 - [아키텍처](#아키텍처)
 - [제거](#제거)
 
@@ -456,6 +458,104 @@ process_order(user, product):
 
 ---
 
+## 스프린트 지시서 (Sprint Plan)
+
+에이전트 산출물을 **해외 개발팀에게 전달할 수 있는 스프린트 개발 일정 + QA 실행 계획서**로 자동 변환합니다.
+
+### 사용 방법
+
+대시보드 우측 상단 **"문서 추출"** 드롭다운에서 선택:
+
+| 옵션 | 설명 |
+|------|------|
+| 작업지시서 | 기본 핸드오프 문서 (What & Why만 전달) |
+| **1주 스프린트 지시서** | 5일 Day-by-Day 개발 일정 + QA Plan |
+| **2주 스프린트 지시서** | 10일 Day-by-Day 개발 일정 + QA Plan |
+
+### 문서 구조 (9 섹션)
+
+Emax System Mall Sprint Development Schedule 템플릿 기반:
+
+```
+1) Purpose and Sprint Objectives
+   - Sprint Outcome Targets (Definition of Done)
+
+2) Critical Business Rules (Must Not Be Broken)
+   - Business rules + Constraints + Edge Cases
+
+3) Contract Baseline: DB / API / Frontend Integration
+   - 3.1 Database Contract (schema + Day-1 alignment)
+   - 3.2 API Contract (endpoints + specs)
+   - 3.3 Frontend Integration Standard
+
+4) N-Day Development Schedule
+   - Day 1: Kickoff / Contract Decisions / Environment Freeze
+   - Day 2~N-1: Vertical Slice 개발 (자동 배분)
+   - Day N: Full Regression / Bug Fixing / Release Candidate
+
+5) QA Execution Plan
+   - 5.1 QA Principles (Shift-left, Contract-based)
+   - 5.2 Test Environments and Seed Data
+   - 5.3 QA Phases Within the Sprint
+
+6) P0 Test Scenarios (Must All Pass)
+   - Business rules, Edge cases, Constraints → P0 자동 변환
+
+7) Exit Criteria (Release Candidate Conditions)
+
+8) Team Operating Checklist
+   - Branching / Communication / API Standardization
+
+9) Final Sprint Deliverables (Checklist)
+```
+
+### 자동 배분 로직
+
+에이전트 산출물에서 추출된 항목들이 스프린트 일정에 **Vertical Slice 방식**으로 자동 배분됩니다:
+
+| 추출 항목 | 배분 위치 |
+|-----------|-----------|
+| Pseudo Logic 블록 | Day 2~N-1 Feature Slices |
+| API Endpoints | Day 2~N-1 (Resource 그룹별) |
+| DB Schema (CREATE TABLE) | Day 2~N-1 Data Layer |
+| Business Rules | Section 2 + P0 Scenarios |
+| Edge Cases (EC-XXX) | Section 2 + P0 Scenarios |
+| Constraints | Section 2 + P0 Scenarios |
+
+### QA 원칙
+
+- **Shift-left QA**: 스프린트 중반부터 매일 smoke test (마지막 날에만 하지 않음)
+- **Contract-based validation**: API 응답 형식과 인증 헤더를 스펙과 대조
+- **P0 우선**: 핵심 비즈니스 규칙 + 코어 플로우는 항상 P0
+- **Bug triage**: P0=당일 수정, P1=익일 수정, P2=스프린트 내, P3=백로그
+
+### 예시 출력
+
+```markdown
+## 4) 2-Week (10 Business Days) Development Schedule
+
+### Day 1 — Kickoff / Contract Decisions / Environment Freeze
+**Goal:** Lock decisions that are expensive to change later.
+- Resolve any data model inconsistencies
+- Finalize server-side business rule enforcement strategy
+- Review and confirm DB schema contract (see Section 3.1)
+**QA Checkpoint:** Contract Decisions note delivered.
+
+### Day 2 — 주문_처리 Logic + /api/orders
+**Goal:** Complete vertical slice: feature, api layer.
+- Implement logic: 주문_처리(사용자, 상품)
+- Integrate API: /api/orders
+**QA Checkpoint:** Smoke test: verify 2 feature(s) end-to-end.
+
+...
+
+### Day 10 — Full Regression / Bug Fixing / Release Candidate
+**Goal:** All P0 scenarios pass. Release candidate ready.
+**QA Checkpoint:** Full regression pass. All P0 = green.
+```
+
+---
+
 ## 아키텍처
 
 ### 프로젝트 구조
@@ -487,7 +587,8 @@ technical-owner-team/
 │       ├── hooks/useSSE.ts          # SSE 연결 + 자동 재연결
 │       ├── lib/
 │       │   ├── pseudoToMermaid.ts   # Pseudo code → Mermaid 변환기
-│       │   └── exportWorkInstruction.ts  # 작업지시서 생성기
+│       │   ├── exportWorkInstruction.ts  # 작업지시서 생성기
+│       │   └── exportSprintPlan.ts  # 스프린트 지시서 생성기
 │       └── types/index.ts           # TypeScript 타입 정의
 ├── install.sh                       # 설치 스크립트 (심볼릭 링크)
 ├── uninstall.sh                     # 제거 스크립트
